@@ -132,7 +132,7 @@ func Build(ctx context.Context, src, out string, f autoinstall.Files, p Progress
 		return "", err
 	}
 
-	// ponytail: progres diperkirakan dari ukuran .part, bukan dari log xorriso.
+	// Progres diperkirakan dari ukuran .part, bukan dari log xorriso.
 	total := srcInfo.Size() + reportBytes
 	p("build", 0, total)
 	in := func(name string) string { return filepath.Join(work, name) }
