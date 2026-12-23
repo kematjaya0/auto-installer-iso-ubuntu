@@ -1,4 +1,5 @@
-build/bin/
+build/
+frontend/wailsjs/
 *.iso
 *.iso.part
 node_modules/

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Pembuat USB Ubuntu Server</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="main.js" defer></script>
+</head>
+<body>
+<main id="scroll">
+  <h1 class="sr-only">Pembuat USB Ubuntu Server</h1>
+  <fieldset id="form">
+
+    <section aria-labelledby="h-iso">
+      <h2 id="h-iso">ISO</h2>
+      <div class="row">
+        <label for="ISO">File ISO</label>
+        <div>
+          <div class="inline">
+            <input id="ISO" type="text" readonly placeholder="Belum dipilih" aria-describedby="ISO-hint ISO-error">
+            <button type="button" id="pick-iso">Pilih ISO…</button>
+            <button type="button" id="verify-iso">Periksa checksum</button>
+          </div>
+          <p class="hint" id="ISO-hint">Ubuntu Server 26.04 amd64. Checksum juga diperiksa otomatis sebelum dipakai.</p>
+          <p class="error" id="ISO-error"></p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-usb">
+      <h2 id="h-usb">USB</h2>
+      <div class="row">
+        <label for="Device">USB tujuan</label>
+        <div>
+          <div class="inline">
+            <select id="Device" aria-describedby="Device-info Device-error"></select>
+            <button type="button" id="reload-devices">Muat ulang</button>
+          </div>
+          <p class="hint" id="Device-info"></p>
+          <p class="error" id="Device-error"></p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-server">
+      <h2 id="h-server">Server</h2>
+      <div class="row">
+        <label for="Hostname">Nama server</label>
+        <div>
+          <input id="Hostname" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="Hostname-error">
+          <p class="error" id="Hostname-error"></p>
+        </div>
+      </div>
+      <div class="row">
+        <label for="Username">User</label>
+        <div>
+          <input id="Username" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="Username-error">
+          <p class="error" id="Username-error"></p>
+        </div>
+      </div>
+      <div class="row">
+        <label for="Password">Password</label>
+        <div>
+          <div class="inline">
+            <input id="Password" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" aria-describedby="Password-error">
+            <button type="button" id="toggle-password" aria-controls="Password">Tampilkan</button>
+          </div>
+          <p class="error" id="Password-error"></p>
+        </div>
+      </div>
+      <div class="row">
+        <label for="Timezone">Zona waktu</label>
+        <div>
+          <input id="Timezone" type="text" list="timezones" autocomplete="off" spellcheck="false" aria-describedby="Timezone-error">
+          <datalist id="timezones"></datalist>
+          <p class="error" id="Timezone-error"></p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-ssh">
+      <h2 id="h-ssh">SSH</h2>
+      <div class="row">
+        <label for="SSHKeyPath">Kunci publik</label>
+        <div>
+          <div class="inline">
+            <select id="SSHKeyPath" aria-describedby="SSHKeyPath-error"></select>
+            <button type="button" id="pick-key">File lain…</button>
+          </div>
+          <p class="error" id="SSHKeyPath-error"></p>
+          <label class="check"><input id="SSHPassword" type="checkbox"> Izinkan login SSH dengan password</label>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-disk">
+      <h2 id="h-disk">Disk</h2>
+      <div class="sizes">
+        <div>
+          <label for="RootGB">/ (GiB)</label>
+          <input id="RootGB" type="number" min="20" step="1" inputmode="numeric" aria-describedby="RootGB-error min-ssd">
+          <p class="error" id="RootGB-error"></p>
+        </div>
+        <div>
+          <label for="SwapGB">swap (GiB)</label>
+          <input id="SwapGB" type="number" min="0" step="1" inputmode="numeric" aria-describedby="SwapGB-error min-ssd">
+          <p class="error" id="SwapGB-error"></p>
+        </div>
+        <div>
+          <label for="VarGB">/var (GiB)</label>
+          <input id="VarGB" type="number" min="20" step="1" inputmode="numeric" aria-describedby="VarGB-error min-ssd">
+          <p class="error" id="VarGB-error"></p>
+        </div>
+      </div>
+      <p class="hint" id="min-ssd"></p>
+    </section>
+
+    <section aria-labelledby="h-pkg">
+      <h2 id="h-pkg">Paket</h2>
+      <label class="check"><input id="Docker" type="checkbox"> Docker</label>
+      <label class="check"><input id="Tailscale" type="checkbox" aria-describedby="Tailscale-hint"> Tailscale</label>
+      <p class="hint indent" id="Tailscale-hint">Hanya dipasang. Login dilakukan nanti lewat SSH.</p>
+      <div class="row">
+        <label for="ExtraPackages">Paket tambahan</label>
+        <div>
+          <input id="ExtraPackages" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="ExtraPackages-hint ExtraPackages-error">
+          <p class="hint" id="ExtraPackages-hint">Nama paket apt, dipisah spasi.</p>
+          <p class="error" id="ExtraPackages-error"></p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-profile">
+      <h2 id="h-profile">Profil dan laporan</h2>
+      <div class="inline wrap">
+        <button type="button" id="save-profile">Simpan profil…</button>
+        <button type="button" id="load-profile">Muat profil…</button>
+        <button type="button" id="read-report">Baca laporan</button>
+      </div>
+      <p class="hint">Profil tidak menyimpan password. Laporan dibaca dari USB yang sudah dipakai boot di PC target.</p>
+      <div id="report" hidden>
+        <h3 id="report-status"></h3>
+        <p class="error" id="report-warning"></p>
+        <pre id="report-text" tabindex="0" aria-label="Isi laporan"></pre>
+      </div>
+    </section>
+  </fieldset>
+</main>
+
+<footer>
+  <div id="progress-box" hidden>
+    <p id="progress-text"></p>
+    <progress id="progress" aria-labelledby="progress-text"></progress>
+  </div>
+  <div id="outcome" role="status" tabindex="-1"></div>
+  <p class="sr-only" id="announce" aria-live="polite"></p>
+  <div class="actions">
+    <button type="button" id="cancel" hidden>Batalkan</button>
+    <span class="spacer"></span>
+    <button type="button" id="save-iso">Simpan ISO…</button>
+    <button type="button" id="write-usb" class="primary">Tulis ke USB…</button>
+  </div>
+</footer>
+
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-warning">
+  <form id="confirm-form">
+    <h2 id="confirm-title">Hapus semua isi USB?</h2>
+    <dl>
+      <dt>Model</dt><dd id="confirm-model"></dd>
+      <dt>Perangkat</dt><dd id="confirm-path"></dd>
+      <dt>Ukuran</dt><dd id="confirm-size"></dd>
+      <dt>Label</dt><dd id="confirm-labels"></dd>
+      <dt>Isi teratas</dt><dd><ul id="confirm-contents" tabindex="0" aria-label="Isi teratas USB"></ul></dd>
+    </dl>
+    <p id="confirm-warning">Semua isi USB ini hilang. USB hasilnya akan <strong>menghapus SSD</strong> PC yang di-boot dengannya.</p>
+    <label for="confirm-input" id="confirm-label">Ketik <strong id="confirm-word"></strong> untuk melanjutkan</label>
+    <input id="confirm-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="actions">
+      <span class="spacer"></span>
+      <button type="button" id="confirm-cancel">Batal</button>
+      <button type="submit" id="confirm-ok" class="danger" disabled>Hapus dan tulis</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>
