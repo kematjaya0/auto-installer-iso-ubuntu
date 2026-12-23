@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -306,13 +307,30 @@ func TestRenderPackages(t *testing.T) {
 			t.Errorf("kegagalan tidak dicatat ke motd:\n%s", cmd)
 		}
 	}
-	if len(installs) != 4 {
-		t.Fatalf("mau 4 perintah pemasangan, ada %d", len(installs))
+	if len(installs) != 5 {
+		t.Fatalf("mau 5 perintah pemasangan, ada %d: %q", len(installs), installs)
 	}
-	for i, pkg := range []string{"avahi-daemon", "docker.io docker-compose-v2", "apt-get install -y tailscale", "htop g++"} {
+	for i, pkg := range []string{"avahi-daemon", "docker.io docker-compose-v2", "apt-get install -y tailscale", "apt-get install -y htop'", "apt-get install -y g++'"} {
 		if !strings.Contains(installs[i], pkg) {
 			t.Errorf("perintah %d tidak memuat %q:\n%s", i, pkg, installs[i])
 		}
+	}
+	// Paket tambahan: satu perintah per paket, pesannya hanya menyebut paket itu.
+	for i, want := range map[int][2]string{3: {"htop", "g++"}, 4: {"g++", "htop"}} {
+		if !strings.Contains(installs[i], "apt install "+want[0]+"'") || strings.Contains(installs[i], want[1]) {
+			t.Errorf("perintah paket %s salah:\n%s", want[0], installs[i])
+		}
+		if strings.Contains(installs[i], "apt-get update &&") {
+			t.Errorf("apt-get update diulang:\n%s", installs[i])
+		}
+	}
+	update := "curtin in-target -- apt-get update || true"
+	if u := slices.Index(all, update); u < 0 || u != slices.Index(all, installs[3])-1 ||
+		slices.Index(all[u+1:], update) >= 0 {
+		t.Errorf("mau satu apt-get update tepat sebelum paket tambahan: %q", all)
+	}
+	if find(none, "apt-get update || true") >= 0 {
+		t.Error("tanpa paket tambahan tidak perlu apt-get update terpisah")
 	}
 	if find(all, "daemon.json") < 0 {
 		t.Error("daemon.json hilang")
@@ -327,7 +345,7 @@ func TestRenderGuards(t *testing.T) {
 	if len(early) != 2 {
 		t.Fatalf("early-commands = %q", early)
 	}
-	for _, part := range []string{"pasang_ulang", "vg_tags vg-server 2>", "selesai", "SUDAH TERPASANG"} {
+	for _, part := range []string{"pasang_ulang", "vg_tags 2>", "selesai", "SUDAH TERPASANG"} {
 		if !strings.Contains(early[0], part) {
 			t.Errorf("cek tag tidak memuat %q", part)
 		}
@@ -481,5 +499,65 @@ func TestHashPasswordNotInArgs(t *testing.T) {
 	}
 	if after != secret {
 		t.Errorf("stdin = %q", after)
+	}
+}
+
+// Hanya kondisi if yang dijalankan, dengan vgs dan cmdline palsu. Badan if tidak pernah dijalankan.
+func TestInstalledCondition(t *testing.T) {
+	if !strings.HasPrefix(guardInstalled, "if "+installedCond+"; then\n") {
+		t.Fatalf("guardInstalled tidak memakai installedCond:\n%s", guardInstalled)
+	}
+	tests := []struct {
+		name    string
+		vgs     [][2]string // nama VG, tag
+		fail    bool
+		cmdline string
+		want    bool
+	}{
+		{"vg-server bertag", [][2]string{{"vg-server", "selesai"}}, false, "autoinstall", true},
+		{"vg-server2 bertag", [][2]string{{"vg-server2", "selesai"}}, false, "autoinstall", true},
+		{"satu dari beberapa bertag", [][2]string{{"data", ""}, {"lama", "cadangan,selesai"}, {"vg-server", ""}}, false, "autoinstall", true},
+		{"tanpa tag", [][2]string{{"vg-server", ""}, {"data", "cadangan"}}, false, "autoinstall", false},
+		{"tidak ada VG", nil, false, "autoinstall", false},
+		{"vgs gagal", nil, true, "autoinstall", false},
+		{"pasang ulang", [][2]string{{"vg-server", "selesai"}}, false, "autoinstall pasang_ulang ---", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			// Seperti vgs asli: argumen nama VG membatasi keluaran ke VG itu.
+			fake := "#!/bin/sh\n[ \"$1 $2 $3\" = '--noheadings -o vg_tags' ] || exit 3\n"
+			if tt.fail {
+				fake += "exit 5\n"
+			}
+			for _, vg := range tt.vgs {
+				fake += fmt.Sprintf("[ -z \"$4\" ] || [ \"$4\" = '%s' ] && echo '  %s'\n", vg[0], vg[1])
+			}
+			fake += "exit 0\n"
+			cmdline := filepath.Join(dir, "cmdline")
+			if err := os.WriteFile(filepath.Join(dir, "vgs"), []byte(fake), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(cmdline, []byte(tt.cmdline+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(installedCond, "/proc/cmdline") {
+				t.Fatal("kondisi tidak membaca /proc/cmdline")
+			}
+			cond := strings.ReplaceAll(installedCond, "/proc/cmdline", cmdline)
+			cmd := exec.Command("sh", "-c", "if "+cond+"; then echo ya; else echo tidak; fi")
+			cmd.Env = []string{"PATH=" + dir + ":" + os.Getenv("PATH")}
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "tidak"
+			if tt.want {
+				want = "ya"
+			}
+			if got := strings.TrimSpace(string(out)); got != want {
+				t.Errorf("terdeteksi = %s, mau %s", got, want)
+			}
+		})
 	}
 }

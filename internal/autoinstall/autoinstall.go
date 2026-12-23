@@ -246,8 +246,11 @@ func storageFor(c config.Config) storage {
 	return storage{Swap: swap{0}, Config: actions}
 }
 
-// Tag "selesai" dipasang di akhir instalasi yang berhasil.
-const guardInstalled = `if ! grep -qw pasang_ulang /proc/cmdline && vgs --noheadings -o vg_tags ` + vgName + ` 2>/dev/null | grep -qw selesai; then
+// Tag "selesai" dipasang di akhir instalasi yang berhasil. Semua VG diperiksa,
+// supaya server dengan nama VG lain (misalnya vg-server2) tidak terhapus.
+const installedCond = `! grep -qw pasang_ulang /proc/cmdline && vgs --noheadings -o vg_tags 2>/dev/null | grep -qw selesai`
+
+const guardInstalled = `if ` + installedCond + `; then
   sh /cdrom/cek-bios.sh simpan "SUDAH TERPASANG, tidak ada yang diubah. Cabut USB lalu nyalakan PC." || true
   systemctl poweroff
   sleep infinity
@@ -309,7 +312,13 @@ func lateCommands(c config.Config) []any {
 			"Tailscale gagal dipasang. Ikuti petunjuk di https://tailscale.com/download/linux"))
 	}
 	if len(c.ExtraPackages) > 0 {
-		cmds = append(cmds, aptInstall(strings.Join(c.ExtraPackages, " "), "Paket tambahan"))
+		cmds = append(cmds, "curtin in-target -- apt-get update || true")
+	}
+	// Satu perintah per paket: satu nama yang salah tidak membatalkan yang lain.
+	for _, pkg := range c.ExtraPackages {
+		cmds = append(cmds, optional(
+			"DEBIAN_FRONTEND=noninteractive apt-get install -y "+pkg,
+			"Paket "+pkg+" gagal dipasang. Jalankan: sudo apt update && sudo apt install "+pkg))
 	}
 	return append(cmds,
 		"install -m 755 /cdrom/cek-bios.sh /target/usr/local/sbin/cek-bios",
