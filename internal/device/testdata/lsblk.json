@@ -1,0 +1,14 @@
+{"blockdevices": [
+  {"path":"/dev/sda","kname":"sda","pkname":null,"size":512110190592,"type":"disk","tran":"sata","rm":false,"ro":false,"model":"SSD-512G","serial":"S1","label":null,"fstype":null,"uuid":null,"mountpoints":[null],"children":[
+    {"path":"/dev/sda1","kname":"sda1","pkname":"sda","size":1127219200,"type":"part","tran":null,"rm":false,"ro":false,"model":null,"serial":null,"label":null,"fstype":"vfat","uuid":"AAAA-0001","mountpoints":["/boot/efi"]}
+  ]},
+  {"path":"/dev/nvme0n1","kname":"nvme0n1","pkname":null,"size":1000204886016,"type":"disk","tran":"nvme","rm":false,"ro":false,"model":"NVMe","serial":"N1","label":null,"mountpoints":[null]},
+  {"path":"/dev/sdb","kname":"sdb","pkname":null,"size":30765219840,"type":"disk","tran":"usb","rm":true,"ro":false,"model":" Cruzer   Blade ","serial":"USB0001","label":null,"mountpoints":[null],"children":[
+    {"path":"/dev/sdb1","kname":"sdb1","pkname":"sdb","size":30764154880,"type":"part","tran":null,"rm":true,"ro":false,"model":null,"serial":null,"label":"UBUNTU 24_0","fstype":"vfat","uuid":"BBBB-0002","mountpoints":["/media/user/UBUNTU 24_0",null]}
+  ]},
+  {"path":"/dev/sdc","kname":"sdc","pkname":null,"size":8000000000,"type":"disk","tran":"usb","rm":true,"ro":true,"model":"Readonly","serial":"RO","label":null,"mountpoints":[null]},
+  {"path":"/dev/sdd","kname":"sdd","pkname":null,"size":0,"type":"disk","tran":"usb","rm":true,"ro":false,"model":"Card Reader","serial":"Z","label":null,"mountpoints":[null]},
+  {"path":"/dev/sde","kname":"sde","pkname":null,"size":64000000000,"type":"disk","tran":"usb","rm":false,"ro":false,"model":"System USB","serial":"SYS","label":null,"mountpoints":[null],"children":[
+    {"path":"/dev/sde1","kname":"sde1","pkname":"sde","size":63000000000,"type":"part","tran":null,"rm":false,"ro":false,"model":null,"serial":null,"label":null,"mountpoints":["/"]}
+  ]}
+]}
