@@ -1,0 +1,4 @@
+build/bin/
+*.iso
+*.iso.part
+node_modules/
