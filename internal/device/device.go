@@ -38,11 +38,6 @@ var (
 	partName = regexp.MustCompile(`^(?:(/dev/sd[a-z]+)[0-9]+|(/dev/(?:nvme[0-9]+n|mmcblk)[0-9]+)p[0-9]+)$`)
 )
 
-// Mount point yang menandakan perangkat dipakai sistem, termasuk turunannya.
-// /cdrom dan /run/live adalah media sistem live.
-var systemDirs = []string{"/boot", "/efi", "/usr", "/var", "/home", "/etc", "/opt", "/srv", "/tmp", "/nix",
-	"/cdrom", "/run/live"}
-
 type lsblkNode struct {
 	Path, Kname, Pkname, Type, Tran, Model, Serial, Label, Fstype, UUID *string
 
@@ -222,23 +217,22 @@ func (g *graph) tree(key string) []*blockDev {
 	return out
 }
 
-func isSystemMount(p string) bool {
-	if p == "[SWAP]" {
-		return true
-	}
+// isUsualMount melaporkan apakah p tempat yang lazim untuk USB: di bawah /media
+// atau /run/media, atau di /mnt.
+func isUsualMount(p string) bool {
 	p = path.Clean(p)
-	return p == "/" || slices.ContainsFunc(systemDirs, func(dir string) bool {
-		return p == dir || strings.HasPrefix(p, dir+"/")
+	return p == "/mnt" || slices.ContainsFunc([]string{"/mnt/", "/media/", "/run/media/"}, func(dir string) bool {
+		return strings.HasPrefix(p, dir)
 	})
 }
 
-// inUse menandai perangkat yang dipakai sistem, atau yang pemakaiannya tidak
-// bisa dipastikan dari keluaran lsblk.
+// inUse menandai perangkat yang dipakai (ada mount di luar tempat lazim USB,
+// termasuk [SWAP]), atau yang pemakaiannya tidak bisa dipastikan.
 func (g *graph) inUse() map[*blockDev]bool {
 	used := map[*blockDev]bool{}
-	pools := map[string]bool{} // UUID filesystem multi-disk milik sistem
+	pools := map[string]bool{} // UUID filesystem multi-disk yang dipakai
 	for _, d := range g.devs {
-		if slices.ContainsFunc(d.mounts, isSystemMount) {
+		if slices.ContainsFunc(d.mounts, func(p string) bool { return !isUsualMount(p) }) {
 			used[d] = true
 			if multiDevice(d.fstype) && d.uuid != "" {
 				pools[d.uuid] = true
@@ -284,7 +278,7 @@ func Parse(lsblkJSON []byte) ([]Device, error) {
 	var devs []Device
 	for key, d := range g.devs {
 		if len(d.parents) == 0 {
-			// Turunan tanpa induk yang pasti tetapi dipakai sistem bisa berada
+			// Turunan tanpa induk yang pasti tetapi dipakai bisa berada
 			// di USB mana saja, jadi tidak ada yang boleh ditampilkan.
 			if d.typ != "disk" && d.typ != "loop" && d.typ != "rom" && slices.ContainsFunc(g.tree(key), isUsed) {
 				return nil, nil

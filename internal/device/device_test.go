@@ -108,12 +108,12 @@ func TestEligibility(t *testing.T) {
 	}
 }
 
-func TestSystemMounts(t *testing.T) {
-	system := []string{"/", "/boot", "/boot/efi", "/efi", "/usr", "/usr/local", "/var", "/var/log", "/home",
-		"/home/a", "/etc", "/opt", "/srv", "/tmp", "/nix", "/nix/store", "[SWAP]", "/cdrom", "/run/live/medium"}
-	other := []string{"/media/u/x", "/run/media/u/x", "/mnt", "/mnt/a", "/homes", "/variable", "/bootstick"}
-	for _, mp := range append(system, other...) {
-		ok := slices.Contains(other, mp)
+func TestAllowedMounts(t *testing.T) {
+	allowed := []string{"/media/u/x", "/run/media/u/L", "/mnt", "/mnt/", "/mnt/usb"}
+	denied := []string{"/", "/boot/efi", "/home", "/data", "/homework", "/mediax/a", "/media", "/media/",
+		"/media/../data", "/run/media", "/mntx", "/cdrom", "[SWAP]", "media/u/x", "."}
+	for _, mp := range append(denied, allowed...) {
+		ok := slices.Contains(allowed, mp)
 		part := node("/dev/sdb1", "part", mounted("/media/u/y", mp))
 		if got := len(parse(t, usb("/dev/sdb", part))) == 1; got != ok {
 			t.Errorf("partisi %s: lolos=%v, want %v", mp, got, ok)
@@ -127,6 +127,33 @@ func TestSystemMounts(t *testing.T) {
 		delete(old, "mountpoints")
 		if got := len(parse(t, usb("/dev/sdb", old))) == 1; got != ok {
 			t.Errorf("mountpoint lama %s: lolos=%v, want %v", mp, got, ok)
+		}
+	}
+	if got := paths(parse(t, usb("/dev/sdb", node("/dev/sdb1", "part", nil)))); got != "/dev/sdb" {
+		t.Errorf("tanpa mount: %q", got)
+	}
+	split := usb("/dev/sdb",
+		node("/dev/sdb1", "part", mounted("/media/u/a")),
+		node("/dev/sdb2", "part", mounted("/data")))
+	if got := paths(parse(t, split)); got != "" {
+		t.Errorf("satu partisi di /data: %q", got)
+	}
+}
+
+// Mount tak lazim pada disk lain tidak boleh menyembunyikan USB biasa.
+func TestUnrelatedMounts(t *testing.T) {
+	ssd := node("/dev/sda", "disk", m{"tran": "sata"},
+		node("/dev/sda1", "part", mounted("/data")),
+		node("/dev/sda2", "part", mounted("[SWAP]")),
+		node("/dev/sda3", "part", m{"fstype": "btrfs", "uuid": "U1", "mountpoints": []any{"/srv/x"}}))
+	nodes := []m{ssd,
+		node("/dev/loop0", "loop", mounted("/snap/core/1")),
+		node("/dev/zram0", "disk", mounted("[SWAP]")),
+		usb("/dev/sdb", node("/dev/sdb1", "part", m{"fstype": "btrfs", "uuid": "U2", "mountpoints": []any{"/media/u/a"}})),
+	}
+	for name, in := range map[string][]m{"bersarang": nodes, "datar": flatten(nil, nodes, true)} {
+		if got := paths(parse(t, in...)); got != "/dev/sdb" {
+			t.Errorf("%s: %q", name, got)
 		}
 	}
 }
