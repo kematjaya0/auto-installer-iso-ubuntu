@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -180,5 +181,23 @@ func TestRunRefuses(t *testing.T) {
 	pkexecPath = "/tidak/ada"
 	if err := Run(context.Background(), "/h", testReq, nil); err == nil || errors.Is(err, ErrIncomplete) {
 		t.Fatal(err)
+	}
+}
+
+// Helper mengirim pesan error lengkap sebagai rincian, yang diawali kalimat
+// sentinelnya sendiri; kalimat itu tidak boleh tampil dua kali.
+func TestDetailNotRepeated(t *testing.T) {
+	for code, sentinel := range map[string]error{codeIncomplete: ErrIncomplete, codeVerify: ErrVerify} {
+		m := &message{Code: code, Detail: fmt.Errorf("%w: menulis ke USB: rusak", sentinel).Error()}
+		err := result{writing: true}.fromCode(m)
+		if !errors.Is(err, sentinel) {
+			t.Fatalf("%s: %v", code, err)
+		}
+		if want := sentinel.Error() + " (rincian: menulis ke USB: rusak)"; err.Error() != want {
+			t.Errorf("%s: %q", code, err)
+		}
+		if got := (result{}).fromCode(&message{Code: code, Detail: sentinel.Error()}); got.Error() != sentinel.Error() {
+			t.Errorf("%s tanpa rincian: %q", code, got)
+		}
 	}
 }

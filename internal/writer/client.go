@@ -177,6 +177,8 @@ func (res result) fromCode(m *message) error {
 			err = known
 		}
 	}
+	// Rincian dari helper diawali kalimat error-nya sendiri.
+	detail = strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(detail, err.Error()), ":"))
 	// Sentinel yang sudah jelas tidak perlu rincian.
 	if detail == "" || m.Code == codeCancelled || m.Code == codeTargetChanged || m.Code == codeTooSmall {
 		return err
