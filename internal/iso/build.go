@@ -18,6 +18,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"usb-server-installer/internal/autoinstall"
+	"usb-server-installer/internal/tmpdir"
 )
 
 const (
@@ -34,6 +35,15 @@ var (
 			return 0, err
 		}
 		return st.Bavail * uint64(st.Frsize), nil
+	}
+	// workBase ada di cache pengguna, bukan /tmp: folder kerja memuat hash
+	// password dan sisanya harus bisa disapu (lihat package tmpdir).
+	workBase = func() (string, error) {
+		cache, err := os.UserCacheDir()
+		if err != nil {
+			return "", err
+		}
+		return tmpdir.Base(cache), nil
 	}
 	renameNoReplace = func(from, to string) error {
 		return unix.Renameat2(unix.AT_FDCWD, from, unix.AT_FDCWD, to, unix.RENAME_NOREPLACE)
@@ -116,11 +126,15 @@ func Build(ctx context.Context, src, out string, f autoinstall.Files, p Progress
 		}
 	}()
 
-	work, err := os.MkdirTemp("", "usb-iso-*")
+	base, err := workBase()
 	if err != nil {
 		return "", fmt.Errorf("membuat folder sementara: %w", err)
 	}
-	defer os.RemoveAll(work)
+	work, release, err := tmpdir.Create(base, "usb-iso-*")
+	if err != nil {
+		return "", fmt.Errorf("membuat folder sementara: %w", err)
+	}
+	defer release()
 	if work, err = filepath.Abs(work); err != nil {
 		return "", err
 	}

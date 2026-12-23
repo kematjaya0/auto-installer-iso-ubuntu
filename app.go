@@ -23,6 +23,7 @@ import (
 	"usb-server-installer/internal/iso"
 	"usb-server-installer/internal/profile"
 	"usb-server-installer/internal/report"
+	"usb-server-installer/internal/tmpdir"
 	"usb-server-installer/internal/writer"
 )
 
@@ -221,6 +222,10 @@ func saveFileDialog(ctx context.Context, d fileDialog) (string, error) {
 // Siklus hidup jendela.
 
 func (a *App) startup(ctx context.Context) {
+	// Sisa dari aplikasi yang crash bisa memuat hash password.
+	if cache, err := a.cacheDir(); err == nil {
+		tmpdir.Sweep(tmpdir.Base(cache))
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.ctx = ctx
@@ -596,11 +601,11 @@ func (a *App) WriteUSB(f Form, isoPath string, target USB, confirmation string) 
 		return failure(ctx, err)
 	}
 
-	dir, err := a.tempDir()
+	dir, release, err := a.tempDir()
 	if err != nil {
 		return rejected("folder sementara tidak bisa dibuat: " + err.Error())
 	}
-	defer os.RemoveAll(dir)
+	defer release()
 
 	p, flush := a.progress()
 	defer flush()
@@ -649,17 +654,14 @@ func (a *App) checkTarget(ctx context.Context, isoPath string, target USB) error
 	return nil
 }
 
-// tempDir membuat folder 0700 di cache pengguna, bukan /tmp yang sering berupa RAM.
-func (a *App) tempDir() (string, error) {
+// tempDir membuat folder 0700 di cache pengguna, bukan /tmp yang sering berupa
+// RAM. release menghapusnya.
+func (a *App) tempDir() (string, func(), error) {
 	cache, err := a.cacheDir()
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	base := filepath.Join(cache, "usb-server-installer")
-	if err := os.MkdirAll(base, 0o700); err != nil {
-		return "", err
-	}
-	return os.MkdirTemp(base, "iso-*")
+	return tmpdir.Create(tmpdir.Base(cache), "iso-*")
 }
 
 // onDevice melaporkan apakah path berada di salah satu partisi d.

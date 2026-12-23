@@ -93,6 +93,10 @@ func setup(t *testing.T) (src, outDir, tmp string) {
 	src = filepath.Join(t.TempDir(), "asli.iso")
 	smallISO(t, src)
 	t.Setenv("TMPDIR", tmp)
+	// Folder kerja diarahkan ke TMPDIR tes, bukan cache pengguna.
+	old := workBase
+	workBase = func() (string, error) { return os.Getenv("TMPDIR"), nil }
+	t.Cleanup(func() { workBase = old })
 	return src, outDir, tmp
 }
 
@@ -629,4 +633,25 @@ func TestBuildReal(t *testing.T) {
 	if got := string(sector[71:90]); got != "LAPORAN    FAT32   " {
 		t.Errorf("boot sector partisi 3: %q", got)
 	}
+}
+
+func TestWorkDirInCache(t *testing.T) {
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
+	base, err := workBase()
+	if err != nil || base != filepath.Join(cache, "usb-server-installer") {
+		t.Fatalf("%q %v", base, err)
+	}
+}
+
+func TestBuildRemovesStaleWork(t *testing.T) {
+	src, outDir, tmp := setup(t)
+	stale := filepath.Join(tmp, "usb-iso-crash")
+	if err := os.MkdirAll(stale, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Build(context.Background(), src, filepath.Join(outDir, "h.iso"), testFiles, nil); err != nil {
+		t.Fatal(err)
+	}
+	wantEmpty(t, tmp)
 }

@@ -19,6 +19,7 @@ import (
 	"usb-server-installer/internal/device"
 	"usb-server-installer/internal/iso"
 	"usb-server-installer/internal/report"
+	"usb-server-installer/internal/tmpdir"
 	"usb-server-installer/internal/writer"
 )
 
@@ -597,4 +598,34 @@ func TestOnDevice(t *testing.T) {
 	if onDevice(p, device.Device{Path: "/dev/tidak-ada", Mounts: []string{dir + "x"}}) {
 		t.Error("salah tolak")
 	}
+}
+
+func TestStartupRemovesStaleTemp(t *testing.T) {
+	f := newFake(t)
+	cache, _ := f.app.cacheDir()
+	stale := filepath.Join(cache, "usb-server-installer", "iso-crash")
+	if err := os.MkdirAll(stale, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f.app.startup(context.Background())
+	if _, err := os.Lstat(stale); !os.IsNotExist(err) {
+		t.Errorf("sisa crash masih ada: %v", err)
+	}
+}
+
+func TestRunningTempSurvivesOtherInstance(t *testing.T) {
+	f := newFake(t)
+	cache, _ := f.app.cacheDir()
+	f.app.writeUSB = func(ctx context.Context, helper string, r writer.Request, p iso.Progress) error {
+		tmpdir.Sweep(tmpdir.Base(cache)) // instans lain mulai
+		_, err := os.Stat(r.ISO)
+		return err
+	}
+	f.app.build = func(ctx context.Context, src, out string, x autoinstall.Files, p iso.Progress) (string, error) {
+		return "abc", os.WriteFile(out, []byte("x"), 0o600)
+	}
+	if res := f.app.WriteUSB(f.form(), f.iso(), usb(), "Cruzer Blade"); !res.OK {
+		t.Fatalf("%+v", res)
+	}
+	f.noTemp()
 }
