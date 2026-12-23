@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Pembuat USB Ubuntu Server
+Comment=Buat USB yang memasang Ubuntu Server secara otomatis
+Exec=/usr/local/bin/usb-server-installer
+Icon=drive-removable-media
+Terminal=false
+Categories=System;Utility;

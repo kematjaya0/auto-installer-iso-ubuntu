@@ -687,7 +687,7 @@ func onDevice(path string, d device.Device) bool {
 // checkHelperFile memastikan helper dan folder di atasnya hanya bisa diubah root.
 func checkHelperFile(path string) error {
 	refuse := func(reason string) error {
-		return fmt.Errorf("helper penulis USB belum terpasang dengan benar (%s). Jalankan: sudo packaging/install.sh", reason)
+		return fmt.Errorf("helper penulis USB belum terpasang dengan benar (%s). Dari folder sumber jalankan packaging/build.sh, lalu sudo packaging/install.sh", reason)
 	}
 	for p, isFile := path, true; ; p, isFile = filepath.Dir(p), false {
 		var st unix.Stat_t
